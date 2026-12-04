@@ -5,8 +5,8 @@
 //  this browser, handy for trying the site and /admin locally).
 // ─────────────────────────────────────────────────────────────
 window.DAWAT_CONFIG = {
-  SUPABASE_URL: "",       // e.g. "https://abcdxyz.supabase.co"
-  SUPABASE_ANON_KEY: "",  // the "anon public" / publishable key
+  SUPABASE_URL: "https://mufxgwgcohktyhvbxina.supabase.co",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im11Znhnd2djb2hrdHlodmJ4aW5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTM4MTcsImV4cCI6MjExMTk2OTgxN30.8Wyx6_8YLsYmyF9ygB2hPMBkomcFhlYJNasr0VEqUpo", // anon public key (safe to expose)
 
   RESTAURANT_NAME: "Sheru Bhai's Dawat",
   TAGLINE: "Ghop ghop dollars mein!",
