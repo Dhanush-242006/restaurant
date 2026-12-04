@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · Sheru Bhai's Dawat</title>
+<meta name="theme-color" content="#0a2a1d">
+<link rel="icon" href="../assets/lion.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/admin.css">
+</head>
+<body>
+
+<!-- Login -->
+<section id="login" class="login" hidden>
+  <form class="login-card" id="loginForm">
+    <img src="../assets/lion.png" alt="">
+    <h1>DAWAT ADMIN</h1>
+    <p class="muted">Orders, sales and menu for Sheru Bhai's Dawat</p>
+    <label><span>Email</span><input type="email" name="email" autocomplete="username" required></label>
+    <label><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+    <div class="err" id="loginErr"></div>
+    <button class="btn gold block" id="loginBtn">Sign in</button>
+    <p class="muted small" id="demoNote" hidden>Demo mode: any email and password works. Orders placed on the site in this browser appear here.</p>
+  </form>
+</section>
+
+<!-- App -->
+<div id="app" hidden>
+  <header class="bar">
+    <div class="brand"><img src="../assets/lion.png" alt=""><div><b>DAWAT ADMIN</b><small id="who"></small></div></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="orders" class="on">Orders <span class="badge" id="activeBadge">0</span></button>
+      <button data-tab="sales">Sales</button>
+      <button data-tab="menu">Menu</button>
+    </nav>
+    <div class="bar-r">
+      <span class="live" id="live"><i></i>Live</span>
+      <button class="icon" id="soundBtn" title="New-order sound">🔔</button>
+      <a class="icon" href="../" target="_blank" title="Open customer site">↗</a>
+      <button class="btn ghost sm" id="logout">Log out</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="stats" id="stats"></section>
+
+    <!-- Orders -->
+    <section id="tab-orders" class="tab">
+      <div class="toolbar">
+        <div class="seg" id="orderFilter">
+          <button data-f="active" class="on">Active</button>
+          <button data-f="completed">Completed</button>
+          <button data-f="cancelled">Cancelled</button>
+          <button data-f="all">All today</button>
+        </div>
+        <input class="search" id="orderSearch" placeholder="Search # / name / phone">
+      </div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <!-- Sales -->
+    <section id="tab-sales" class="tab" hidden>
+      <div class="toolbar">
+        <div class="seg" id="range">
+          <button data-r="1" class="on">Today</button>
+          <button data-r="7">7 days</button>
+          <button data-r="30">30 days</button>
+          <button data-r="90">90 days</button>
+        </div>
+        <button class="btn ghost sm" id="csv">Download CSV</button>
+      </div>
+      <div class="sales-grid">
+        <div class="panel"><h3>Sales by day</h3><div id="chart" class="chart"></div></div>
+        <div class="panel"><h3>Best sellers</h3><div id="top"></div></div>
+      </div>
+      <div class="panel"><h3>Orders in this period</h3><div class="table-scroll"><table class="tbl" id="salesTbl"></table></div></div>
+    </section>
+
+    <!-- Menu -->
+    <section id="tab-menu" class="tab" hidden>
+      <div class="toolbar">
+        <p class="muted">Changes show on the website right away. Turn off <b>Available</b> to mark a dish sold out.</p>
+        <button class="btn gold sm" id="addItem">+ Add dish</button>
+      </div>
+      <div class="menu-list" id="menuList"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Item editor -->
+<dialog id="editor">
+  <form method="dialog" id="itemForm" class="editor">
+    <h3 id="edTitle">Edit dish</h3>
+    <div class="ed-grid">
+      <label class="full"><span>Name</span><input name="name" required maxlength="80"></label>
+      <label><span>Category</span><input name="category" list="catList" required maxlength="40"><datalist id="catList"></datalist></label>
+      <label><span>Category subtitle</span><input name="subtitle" maxlength="60" placeholder="Bhai's Favorites"></label>
+      <label><span>Price (₹)</span><input name="price" type="number" min="0" step="1" required></label>
+      <label><span>Display order</span><input name="sort_order" type="number" step="1"></label>
+      <label class="full"><span>Fun tagline</span><input name="tagline" maxlength="80" placeholder="Notlo veste blast!"></label>
+      <label class="full"><span>Description</span><textarea name="description" maxlength="240" rows="2"></textarea></label>
+      <label class="chk"><input type="checkbox" name="is_veg"> Veg</label>
+      <label class="chk"><input type="checkbox" name="available"> Available</label>
+      <div class="full photo">
+        <div class="prev" id="edPrev"></div>
+        <div><span class="lbl">Photo (transparent PNG looks best)</span><input type="file" id="edFile" accept="image/*">
+          <button type="button" class="btn ghost sm" id="edClear">Remove photo</button></div>
+      </div>
+    </div>
+    <div class="err" id="edErr"></div>
+    <div class="ed-actions">
+      <button type="button" class="btn danger sm" id="edDelete">Delete</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn ghost" id="edCancel">Cancel</button>
+      <button type="submit" class="btn gold" id="edSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/art.js"></script>
+<script src="../assets/js/admin.js"></script>
+</body>
+</html>
