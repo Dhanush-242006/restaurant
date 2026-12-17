@@ -34,6 +34,20 @@
   let bc = null; try { bc = new BroadcastChannel("dawat-demo"); } catch {}
   const demoMenu = () => { let m = store.get("dawat_menu"); if (!m) { m = SEED; store.set("dawat_menu", m); } return m; };
   const demoOrders = () => store.get("dawat_orders", []);
+  const pk = p => String(p || "").replace(/\D/g, "").slice(-10);
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // Demo version of the Ghop Ghop points rules in schema.sql
+  function demoPoints(key) {
+    const today = ymd(new Date()); let avail = 0, pending = 0, next = null;
+    demoOrders().filter(o => pk(o.customer_phone) === key && o.status !== "cancelled").forEach(o => {
+      avail -= o.points_used || 0;
+      const earn = o.paid ? Math.floor(o.total * 0.1) : 0; if (!earn) return;
+      const d = new Date(o.created_at); d.setDate(d.getDate() + 2); const ds = ymd(d);
+      if (ds <= today) avail += earn; else { pending += earn; if (!next || ds < next) next = ds; }
+    });
+    return { available: Math.max(0, avail), pending, next_available: next };
+  }
+  const demoOwns = (key, no) => demoOrders().some(o => pk(o.customer_phone) === key && o.order_no === +no);
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 
   let sb = null;
@@ -48,20 +62,27 @@
       if (error) throw error; return data;
     },
 
-    async placeOrder({ name, phone, note, items, pickupAt }) {
+    async placeOrder({ name, phone, note, items, pickupAt, usePoints, verifyNo }) {
       if (!live) {
         const menu = demoMenu();
         const lines = items.map(i => { const m = menu.find(x => x.id === i.id && x.available); return m && { id: m.id, name: m.name, price: m.price, qty: Math.min(Math.max(i.qty | 0, 1), 20) }; }).filter(Boolean);
         if (!lines.length) throw new Error("Items are not available");
+        const sum = lines.reduce((s, l) => s + l.price * l.qty, 0);
+        let used = 0;
+        if (usePoints > 0) {
+          if (!demoOwns(pk(phone), verifyNo)) throw new Error("Could not confirm your Ghop Ghop points. Please check your phone number.");
+          used = Math.min(usePoints, demoPoints(pk(phone)).available, sum);
+        }
         const orders = demoOrders();
         const no = (orders.reduce((mx, o) => Math.max(mx, o.order_no), 1000)) + 1;
         const o = { id: uid(), order_no: no, customer_name: name, customer_phone: phone, note: note || null, items: lines, pickup_at: pickupAt || null,
-          total: lines.reduce((s, l) => s + l.price * l.qty, 0), status: "new", paid: false,
+          total: sum - used, points_used: used, status: "new", paid: false,
           created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
         orders.push(o); store.set("dawat_orders", orders); bc && bc.postMessage({ type: "INSERT", order: o });
-        return { order_id: o.id, order_no: o.order_no, total: o.total };
+        return { order_id: o.id, order_no: o.order_no, total: o.total, points_used: used };
       }
-      const { data, error } = await sb.rpc("place_order", { p_name: name, p_phone: phone, p_note: note || "", p_items: items, p_pickup_at: pickupAt || null });
+      const { data, error } = await sb.rpc("place_order", { p_name: name, p_phone: phone, p_note: note || "", p_items: items, p_pickup_at: pickupAt || null,
+        p_use_points: usePoints || 0, p_verify_order_no: usePoints ? +verifyNo : null });
       if (error) throw error; return data[0];
     },
 
@@ -83,6 +104,14 @@
       }
       const { data, error } = await sb.rpc("get_order_history", { p_phone: phone, p_order_no: +orderNo });
       if (error) throw error; return data || [];
+    },
+
+    // Ghop Ghop points for a phone; returns null if the order number doesn't belong to it.
+    async getPoints(phone, orderNo) {
+      const key = pk(phone); if (key.length < 10 || !orderNo) return null;
+      if (!live) return demoOwns(key, orderNo) ? demoPoints(key) : null;
+      const { data, error } = await sb.rpc("get_points", { p_phone: phone, p_order_no: +orderNo });
+      if (error) throw error; return data && data[0] ? data[0] : null;
     },
 
     // ---------- admin ----------

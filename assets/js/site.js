@@ -176,10 +176,12 @@
     const prev = store.get("dawat_customer", {});
     const f = $("#drFoot");
     if (!f.querySelector("#checkout")) {
-      f.innerHTML = `<div class="total"><span>Total</span><span id="tot"></span></div>
+      f.innerHTML = `<div class="total sub" id="ptsLine" style="display:none"><span>Ghop Ghop points</span><span id="ptsAmt"></span></div>
+      <div class="total"><span>Total</span><span id="tot"></span></div>
       <form id="checkout" novalidate>
         <label class="field"><span>YOUR NAME</span><input name="name" required maxlength="60" autocomplete="name" value="${esc(prev.name || "")}"></label>
         <label class="field"><span>PHONE NUMBER</span><input name="phone" required inputmode="tel" maxlength="15" autocomplete="tel" placeholder="10-digit mobile" value="${esc(prev.phone || "")}"></label>
+        <div id="ptsBox"></div>
         <label class="field"><span>PICKUP TIME</span><select name="pickup" id="pickupSel"></select></label>
         <label class="field"><span>NOTE FOR THE KITCHEN (OPTIONAL)</span><textarea name="note" maxlength="200" placeholder="Less spicy, extra onions…"></textarea></label>
         <div class="err" id="err"></div>
@@ -187,9 +189,13 @@
         <div class="paynote">Takeaway only. Pay by UPI or cash when you pick up.</div>
       </form>`;
       f.querySelector("form").addEventListener("submit", submitOrder);
+      const ph = f.querySelector("[name=phone]"); let ph_t;
+      ph.addEventListener("input", () => { clearTimeout(ph_t); ph_t = setTimeout(() => { ptsAsking = false; loadPoints(ph.value); }, 400); });
+      loadPoints(ph.value);
     }
     $("#tot").textContent = rs(total);
     const sel = $("#pickupSel"); if (sel) sel.innerHTML = slotOptions(sel.value);
+    renderPtsBox();
   }
 
   async function submitOrder(e) {
@@ -202,10 +208,14 @@
     const lines = cartLines(); if (!lines.length) return;
     err.textContent = ""; $("#placeBtn").disabled = true; $("#placeBtn").textContent = "PLACING ORDER…";
     try {
-      const r = await api.placeOrder({ name, phone, note, pickupAt: pickup, items: lines.map(l => ({ id: l.it.id, qty: l.q })) });
+      const sum = lines.reduce((s, l) => s + l.q * l.it.price, 0);
+      const usePoints = pts && !pts.unknown && pts.key === phoneKey(phone) ? ptsUse(sum) : 0;
+      const r = await api.placeOrder({ name, phone, note, pickupAt: pickup, usePoints, verifyNo: usePoints ? pts.no : null, items: lines.map(l => ({ id: l.it.id, qty: l.q })) });
       const items = lines.map(l => ({ id: l.it.id, name: l.it.name, price: l.it.price, qty: l.q }));
       store.set("dawat_customer", { name, phone });
-      store.set("dawat_last_order", { id: r.order_id, no: r.order_no, at: Date.now(), name, items, total: r.total, pickup });
+      store.set("dawat_last_order", { id: r.order_id, no: r.order_no, at: Date.now(), name, items, total: r.total, pickup, pointsUsed: r.points_used || 0 });
+      store.set("dawat_points_id", { key: phoneKey(phone), no: r.order_no });
+      pts = null; usePts = false; ptsAsking = false;
       store.set("dawat_history", [{ no: r.order_no, at: Date.now(), items, total: r.total }, ...store.get("dawat_history", [])].slice(0, 10));
       cart = {}; saveCart(); $("#drFoot").innerHTML = "";
       openDrawer("status"); updatePill();
@@ -237,11 +247,65 @@
     return (asap + opts.join("")) || `<option value="">As soon as possible</option>`;
   }
 
+  // ---------- Ghop Ghop points ----------
+  // 10% of a paid bill → points (1 point = ₹1), usable from the 3rd day. The server checks everything again.
+  const phoneKey = p => String(p || "").replace(/\D/g, "").slice(-10);
+  const dateTxt = d => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const ymdDate = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
+  const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+  let pts = null, usePts = false, ptsAsking = false, ptsSeq = 0;
+  const ptsUse = sum => (usePts && pts && pts.available > 0 ? Math.min(pts.available, sum) : 0);
+  async function loadPoints(phone) {
+    const key = phoneKey(phone);
+    if (key.length < 10) { pts = null; return renderPtsBox(); }
+    if (pts && pts.key === key && !pts.unknown) return renderPtsBox();
+    const id = store.get("dawat_points_id");
+    if (!id || id.key !== key) { pts = { key, unknown: true }; usePts = false; return renderPtsBox(); }
+    const seq = ++ptsSeq;
+    try { const r = await api.getPoints(phone, id.no); if (seq !== ptsSeq) return; pts = r ? { ...r, key, no: id.no } : { key, unknown: true }; }
+    catch { pts = { key, unknown: true }; }
+    renderPtsBox();
+  }
+  const pendingTxt = p => p && p.pending > 0 && p.next_available ? `<small>+${p.pending} more unlock on ${dateTxt(ymdDate(p.next_available))}</small>` : "";
+  function renderPtsBox() {
+    const box = $("#ptsBox"); if (!box) return;
+    const sum = cartLines().reduce((s, l) => s + l.q * l.it.price, 0);
+    const use = ptsUse(sum), pay = sum - use, earn = Math.floor(pay * 0.1);
+    $("#ptsLine").style.display = use ? "" : "none"; $("#ptsAmt").textContent = "−" + rs(use);
+    $("#tot").textContent = rs(pay);
+    const earnTxt = earn > 0 ? `<div class="pts-earn">This order earns <b>${earn} points</b> once paid, usable from <b>${dateTxt(inDays(2))}</b>.</div>` : "";
+    if (!pts) { box.innerHTML = earnTxt ? `<div class="pts">🪙 <b>Ghop Ghop points</b>${earnTxt}</div>` : ""; return; }
+    if (pts.unknown) {
+      box.innerHTML = `<div class="pts">🪙 <b>Ghop Ghop points</b>${earnTxt}
+        ${ptsAsking ? `<div class="pts-find"><input id="ptsNo" inputmode="numeric" maxlength="8" placeholder="Your old order no."><button type="button" class="addsm" id="ptsCheck">CHECK</button></div><div class="err" id="ptsErr"></div>`
+          : `<button type="button" class="linkbtn" id="ptsAsk">Ordered before? Check your points</button>`}</div>`;
+      const ask = $("#ptsAsk"); if (ask) ask.onclick = () => { ptsAsking = true; renderPtsBox(); $("#ptsNo").focus(); };
+      const chk = $("#ptsCheck"); if (chk) chk.onclick = async () => {
+        const phone = $("#checkout [name=phone]").value, no = $("#ptsNo").value.replace(/\D/g, "");
+        if (!no) return $("#ptsErr").textContent = "Enter one of your old order numbers.";
+        chk.disabled = true;
+        try {
+          const r = await api.getPoints(phone, no);
+          if (!r) { $("#ptsErr").textContent = "That order number doesn't match this phone number."; chk.disabled = false; return; }
+          store.set("dawat_points_id", { key: phoneKey(phone), no: +no }); ptsAsking = false;
+          pts = { ...r, key: phoneKey(phone), no: +no }; renderPtsBox();
+        } catch (ex) { $("#ptsErr").textContent = "Couldn't check: " + (ex.message || "try again"); chk.disabled = false; }
+      };
+      return;
+    }
+    box.innerHTML = `<div class="pts">${pts.available > 0
+        ? `<label class="pts-use"><input type="checkbox" id="ptsChk" ${usePts ? "checked" : ""}><span>🪙 Use <b>${Math.min(pts.available, sum)}</b> Ghop Ghop points <small>(you have ${pts.available})</small></span></label>`
+        : `🪙 <b>Ghop Ghop points:</b> none ready to use yet`}
+      ${pendingTxt(pts)}${earnTxt}</div>`;
+    const cb = $("#ptsChk"); if (cb) cb.onchange = () => { usePts = cb.checked; renderPtsBox(); };
+  }
+
   // ---------- WhatsApp ----------
   function waLink(o) {
     const lines = [`Hi Sheru Bhai! I just ordered on the website.`, ``, `*Order #${o.no}*`, `Name: ${o.name || ""}`,
       ...(o.items || []).map(i => `${i.qty} × ${i.name} = ${rs(i.price * i.qty)}`),
-      `*Total: ${rs(o.total)}*`, `Pickup: ${o.pickup ? dayTxt(o.pickup) + " " + timeTxt(o.pickup) : "As soon as possible"}`, `I'll pay at the counter.`];
+      ...(o.pointsUsed ? [`Ghop Ghop points used: ${o.pointsUsed} (−${rs(o.pointsUsed)})`] : []),
+      `*To pay: ${rs(o.total)}*`, `Pickup: ${o.pickup ? dayTxt(o.pickup) + " " + timeTxt(o.pickup) : "As soon as possible"}`, `I'll pay at the counter.`];
     return `https://wa.me/${WA}?text=${encodeURIComponent(lines.join("\n"))}`;
   }
 
@@ -253,11 +317,12 @@
     const local = store.get("dawat_history", []).map(h => ({ order_no: h.no, created_at: new Date(h.at).toISOString(), items: h.items, total: h.total }));
     histList = found || local;
     const stLabel = { new: "Received", preparing: "Preparing", ready: "Ready", completed: "Picked up", cancelled: "Cancelled" };
-    $("#drBody").innerHTML = (found ? `<p class="h-note">Orders for this phone number</p>` : "") + (histList.length ? histList.map((o, i) => `<div class="hist">
+    $("#drBody").innerHTML = `<div id="histPts"></div>` + (found ? `<p class="h-note">Orders for this phone number</p>` : "") + (histList.length ? histList.map((o, i) => `<div class="hist">
         <div class="h-top"><b>#${o.order_no}</b><span>${dayTxt(o.created_at)}, ${timeTxt(o.created_at)}</span></div>
         <div class="h-items">${(o.items || []).map(it => `${it.qty} × ${esc(it.name)}`).join(", ")}</div>
         <div class="h-bot"><span>${rs(o.total)}${o.status ? ` · ${stLabel[o.status] || esc(o.status)}` : ""}</span><button class="addsm" data-reorder="${i}">REORDER</button></div></div>`).join("")
       : `<div class="empty"><img src="assets/lion.png" alt="">${found ? "No orders found for that phone and order number." : "No orders on this phone yet, Bhai."}</div>`);
+    histPoints();
     const prev = store.get("dawat_customer", {});
     $("#drFoot").innerHTML = `<form id="findForm" novalidate>
         <p class="h-note" style="margin-bottom:8px">Ordered from another phone? Enter your phone number and any one of your order numbers.</p>
@@ -271,9 +336,16 @@
       if (!/^\+?[0-9]{10,13}$/.test(phone)) return $("#findErr").textContent = "Please enter a valid phone number.";
       if (!no) return $("#findErr").textContent = "Please enter one of your order numbers.";
       $("#findBtn").disabled = true; $("#findBtn").textContent = "SEARCHING…";
-      try { renderHistory(await api.getOrderHistory(phone, no)); }
+      try { const list = await api.getOrderHistory(phone, no); if (list.length) store.set("dawat_points_id", { key: phoneKey(phone), no: +no }); renderHistory(list); }
       catch (ex) { $("#findErr").textContent = "Couldn't search: " + (ex.message || "please try again."); $("#findBtn").disabled = false; $("#findBtn").textContent = "FIND MY ORDERS"; }
     });
+  }
+  async function histPoints() {
+    const id = store.get("dawat_points_id"); if (!id) return;
+    let r = null; try { r = await api.getPoints(id.key, id.no); } catch {}
+    const el = $("#histPts"); if (!r || !el) return;
+    el.innerHTML = `<div class="pts" style="margin-top:12px">🪙 <b>Ghop Ghop points: ${r.available}</b> ready to use${r.available ? " (₹" + r.available + " off)" : ""} ${pendingTxt(r)}
+      <div class="pts-earn">You earn 10% of every paid bill as points, usable from the 3rd day.</div></div>`;
   }
   function reorder(i) {
     const o = histList[i]; if (!o) return;
@@ -300,6 +372,8 @@
     const msg = { new: "Bhai got your order! The kitchen will start soon.", preparing: "Your dawat is being cooked. Ghop ghop!", ready: "Ready! Come to the counter and pay by UPI or cash.", completed: "Enjoy your dawat, Bhai!", cancelled: "This order was cancelled. Please call us if this is a mistake." }[status];
     $("#drBody").innerHTML = `<div class="done"><h4>YOUR ORDER NUMBER</h4><div class="no">#${o.no}</div>
       ${st ? `<p>Total to pay at counter: <b>${rs(st.total)}</b></p>` : ""}
+      ${o.pointsUsed ? `<p>Ghop Ghop points used: <b>${o.pointsUsed}</b> (−${rs(o.pointsUsed)})</p>` : ""}
+      ${status !== "cancelled" && st && Math.floor(st.total * 0.1) > 0 ? `<div class="pts" style="text-align:left;margin:14px 0">🪙 ${status === "completed" ? "You earned" : "Pay at the counter to earn"} <b>${Math.floor(st.total * 0.1)} Ghop Ghop points</b>, usable from <b>${dateTxt(new Date(o.at + 2 * 864e5))}</b>.</div>` : ""}
       ${status !== "cancelled" && o.items ? `<p>Pickup: <b>${o.pickup ? dayTxt(o.pickup) + ", " + timeTxt(o.pickup) : "As soon as possible"}</b></p>` : ""}
       ${status === "cancelled" ? `<p class="cancelled">${msg}</p>` : `<div class="track"><span class="bar" style="width:${Math.max(0, at) * 25.3}%"></span>${STEPS.map((s, i) => `<div class="s ${i <= at ? "on" : ""}"><i>${s[2]}</i>${s[1]}</div>`).join("")}</div><p>${msg}</p>`}
       <p style="margin-top:18px;font-size:15px;color:#6b4524">Show this number at the counter. This page updates by itself.</p>

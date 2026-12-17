@@ -54,7 +54,10 @@ customers can only read the menu and place orders through `place_order()` (price
 If the site is already live, run these once in **SQL Editor → New query** (each is safe to run twice):
 
 - `supabase/add-fried-rice-noodles.sql`: adds the Fried Rice and Noodles dishes.
-- `supabase/add-pickup-and-history.sql`: adds pickup times and the "My orders" lookup. **Run this before deploying the new code**, or orders will fail.
+- `supabase/add-pickup-and-history.sql`: adds pickup times and the "My orders" lookup.
+- `supabase/add-ghop-ghop-points.sql`: adds Ghop Ghop points (run it after the pickup file). Orders already marked paid get their points straight away.
+
+**Run these before deploying the new code**, or orders will fail.
 
 ## Settings in `config.js`
 
@@ -69,6 +72,10 @@ If the site is already live, run these once in **SQL Editor → New query** (eac
 3. Get an order number with a live tracker (Received → Preparing → Ready → Picked up), and a **Send order on WhatsApp** button that opens WhatsApp with the order summary ready to send.
 4. Pay at the counter.
 5. Next time, **My orders** (top right) lists past orders on that phone with a one-tap **Reorder**. From another phone, customers enter their phone number plus one of their order numbers (the order number stops strangers from looking up someone else's orders by phone).
+
+## Ghop Ghop points
+
+10% of every **paid** bill (the amount actually paid, after points) becomes points: 1 point = ₹1 off a later order. Points unlock on the 3rd day in India time, so an order on 18 Dec gives points usable from 20 Dec. Points are tied to the phone number. To use them, the customer's browser proves the number is theirs with one of its order numbers (remembered automatically on the phone they ordered from). Marking an order unpaid or cancelled removes the points it earned; cancelling an order that used points gives them back. The server re-checks the balance on every order, so points can't be faked from the browser.
 
 On `/admin`, each order shows its pickup time (amber when due within 15 minutes, red when due or late), and active orders are sorted by pickup time.
 

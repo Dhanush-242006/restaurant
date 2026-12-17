@@ -121,6 +121,7 @@
         <div class="o-cust"><b>${esc(o.customer_name)}</b><a href="tel:${esc(o.customer_phone)}">📞 ${esc(o.customer_phone)}</a></div>
         ${pickupTag(o)}
         <ul class="o-items">${(o.items || []).map(i => `<li><span><b>${i.qty}×</b>${esc(i.name)}</span><span>${rs(i.price * i.qty)}</span></li>`).join("")}</ul>
+        ${o.points_used ? `<div class="o-pts"><span>🪙 Ghop Ghop points used</span><span>−${rs(o.points_used)}</span></div>` : ""}
         ${o.note ? `<div class="o-note">📝 ${esc(o.note)}</div>` : ""}
         <div class="o-total"><span>${rs(o.total)}</span><span class="paid ${o.paid ? "y" : "n"}">${o.paid ? "PAID" : "NOT PAID"}</span></div>
       </div>
@@ -182,8 +183,8 @@
       `</tbody><tfoot><tr><th colspan="5">Total · ${list.length} paid orders · avg ${rs(list.length ? total / list.length : 0)}</th><th class="num">${rs(total)}</th></tr></tfoot>`;
   }
   $("#csv").onclick = () => {
-    const rows = [["Order", "Date", "Time", "Pickup", "Customer", "Phone", "Items", "Amount", "Status"]];
-    periodOrders().forEach(o => { const d = new Date(o.created_at); rows.push([o.order_no, d.toLocaleDateString("en-IN"), d.toLocaleTimeString("en-IN"), o.pickup_at ? hhmm(o.pickup_at) : "ASAP", o.customer_name, o.customer_phone, (o.items || []).map(i => `${i.qty}x ${i.name}`).join("; "), o.total, o.status]); });
+    const rows = [["Order", "Date", "Time", "Pickup", "Customer", "Phone", "Items", "Points used", "Amount paid", "Status"]];
+    periodOrders().forEach(o => { const d = new Date(o.created_at); rows.push([o.order_no, d.toLocaleDateString("en-IN"), d.toLocaleTimeString("en-IN"), o.pickup_at ? hhmm(o.pickup_at) : "ASAP", o.customer_name, o.customer_phone, (o.items || []).map(i => `${i.qty}x ${i.name}`).join("; "), o.points_used || 0, o.total, o.status]); });
     const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `dawat-sales-${range}d.csv`; a.click();
   };
