@@ -15,6 +15,12 @@
     ["Fish Starters", "Samundrapu spice", "Apollo Fish", "Notlo karigipoddi!", "Hyderabadi-style boneless fish in a tangy, spicy coating.", 250, null, false],
     ["Veg Starters", "Side players", "Crispy Corn", "Karakaralade maja!", "Golden fried sweet corn tossed with pepper and spices.", 139, null, true],
     ["Veg Starters", "Side players", "Paneer 65", "Rich and tasty!", "Soft paneer cubes in a spicy, crispy 65-style masala.", 199, null, true],
+    ["Fried Rice", "Massa tawa specials", "Veg Fried Rice", "Tawa mass masala, full kick-u!", "Wok-tossed rice with fresh vegetables and Indo-Chinese masala.", 180, null, true],
+    ["Fried Rice", "Massa tawa specials", "Egg Fried Rice", "Double anda, ghop ghop rice!", "Fried rice scrambled with double egg, spring onion and pepper.", 200, null, false],
+    ["Fried Rice", "Massa tawa specials", "Chicken Fried Rice", "Mukka mukka ki majaa anthe!", "Smoky tawa rice loaded with spicy chicken pieces and egg.", 230, null, false],
+    ["Noodles", "Fast & spicy", "Veg Noodles", "Veggie twist, next level vibe!", "Hakka noodles tossed with crunchy vegetables and soy-chilli sauce.", 80, null, true],
+    ["Noodles", "Fast & spicy", "Egg Noodles", "Anda power, double dhamaka!", "Street-style noodles tossed with scrambled egg and spices.", 100, null, false],
+    ["Noodles", "Fast & spicy", "Chicken Noodles", "Spicy chicken strings, mass blast!", "Hakka noodles with chicken strips in a fiery wok sauce.", 120, null, false],
   ].map((r, i) => ({
     id: "demo-" + (i + 1), category: r[0], subtitle: r[1], name: r[2], tagline: r[3],
     description: r[4], price: r[5], image_url: r[6], is_veg: r[7], available: true, sort_order: i + 1,

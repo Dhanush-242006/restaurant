@@ -164,7 +164,13 @@ select * from (values
   ('Prawn Starters', 'Samundrapu maja', 'Chilli Prawns', 'Crazy taste!', 'Juicy prawns tossed in a fiery chilli-garlic sauce.', 270, null, false, 7),
   ('Fish Starters', 'Samundrapu spice', 'Apollo Fish', 'Notlo karigipoddi!', 'Hyderabadi-style boneless fish in a tangy, spicy coating.', 250, null, false, 8),
   ('Veg Starters', 'Side players', 'Crispy Corn', 'Karakaralade maja!', 'Golden fried sweet corn tossed with pepper and spices.', 139, null, true, 9),
-  ('Veg Starters', 'Side players', 'Paneer 65', 'Rich and tasty!', 'Soft paneer cubes in a spicy, crispy 65-style masala.', 199, null, true, 10)
+  ('Veg Starters', 'Side players', 'Paneer 65', 'Rich and tasty!', 'Soft paneer cubes in a spicy, crispy 65-style masala.', 199, null, true, 10),
+  ('Fried Rice', 'Massa tawa specials', 'Veg Fried Rice', 'Tawa mass masala, full kick-u!', 'Wok-tossed rice with fresh vegetables and Indo-Chinese masala.', 180, null, true, 11),
+  ('Fried Rice', 'Massa tawa specials', 'Egg Fried Rice', 'Double anda, ghop ghop rice!', 'Fried rice scrambled with double egg, spring onion and pepper.', 200, null, false, 12),
+  ('Fried Rice', 'Massa tawa specials', 'Chicken Fried Rice', 'Mukka mukka ki majaa anthe!', 'Smoky tawa rice loaded with spicy chicken pieces and egg.', 230, null, false, 13),
+  ('Noodles', 'Fast & spicy', 'Veg Noodles', 'Veggie twist, next level vibe!', 'Hakka noodles tossed with crunchy vegetables and soy-chilli sauce.', 80, null, true, 14),
+  ('Noodles', 'Fast & spicy', 'Egg Noodles', 'Anda power, double dhamaka!', 'Street-style noodles tossed with scrambled egg and spices.', 100, null, false, 15),
+  ('Noodles', 'Fast & spicy', 'Chicken Noodles', 'Spicy chicken strings, mass blast!', 'Hakka noodles with chicken strips in a fiery wok sauce.', 120, null, false, 16)
 ) as v(category, subtitle, name, tagline, description, price, image_url, is_veg, sort_order)
 where not exists (select 1 from public.menu_items);
 
