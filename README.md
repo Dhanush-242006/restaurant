@@ -49,11 +49,27 @@ customers can only read the menu and place orders through `place_order()` (price
 - **Sales**: hourly (today) or daily (7/30/90 days) chart, best sellers, order list and CSV download. Sales only count orders marked **paid**.
 - **Menu**: change prices, mark dishes sold out, add or delete dishes, and upload photos (stored in Supabase Storage). Changes show on the site right away.
 
+## Upgrading an existing database
+
+If the site is already live, run these once in **SQL Editor → New query** (each is safe to run twice):
+
+- `supabase/add-fried-rice-noodles.sql`: adds the Fried Rice and Noodles dishes.
+- `supabase/add-pickup-and-history.sql`: adds pickup times and the "My orders" lookup. **Run this before deploying the new code**, or orders will fail.
+
+## Settings in `config.js`
+
+- `WHATSAPP`: the number that receives order messages, with country code (e.g. `919876543210`). Empty = use `PHONE`; both empty = no WhatsApp button.
+- `OPEN_TIME` / `CLOSE_TIME`: 24-hour times (e.g. `"12:00"`, `"23:00"`) that limit the pickup slots. Empty = slots for the next 4 hours.
+- `SLOT_MINUTES` (default 15) and `PREP_MINUTES` (default 20): gap between slots and the earliest pickup.
+
 ## Customer flow
 
 1. Open the menu book, flip pages (swipe on mobile), or use the full menu list.
-2. Add to order → enter name + phone → **Place order**.
-3. Get an order number with a live tracker (Received → Preparing → Ready → Picked up).
+2. Add to order → enter name + phone → pick a **pickup time** (or "as soon as possible") → **Place order**.
+3. Get an order number with a live tracker (Received → Preparing → Ready → Picked up), and a **Send order on WhatsApp** button that opens WhatsApp with the order summary ready to send.
 4. Pay at the counter.
+5. Next time, **My orders** (top right) lists past orders on that phone with a one-tap **Reorder**. From another phone, customers enter their phone number plus one of their order numbers (the order number stops strangers from looking up someone else's orders by phone).
+
+On `/admin`, each order shows its pickup time (amber when due within 15 minutes, red when due or late), and active orders are sorted by pickup time.
 
 Dishes without a photo get an illustrated bowl. Upload real photos from `/admin → Menu → Edit` (transparent PNGs look best floating above the book).

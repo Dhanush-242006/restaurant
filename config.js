@@ -13,4 +13,15 @@ window.DAWAT_CONFIG = {
   PHONE: "",              // shown in footer, e.g. "+91 98765 43210"
   ADDRESS: "",            // shown in footer
   HOURS: "",              // e.g. "12:00 PM – 11:00 PM"
+
+  // WhatsApp number that receives order messages (with country code, e.g. "919876543210").
+  // Leave empty to use PHONE. If both are empty, the WhatsApp button is hidden.
+  WHATSAPP: "",
+
+  // Pickup time slots offered at checkout (24-hour "HH:MM", local time).
+  // Leave empty to offer slots for the next few hours.
+  OPEN_TIME: "",          // e.g. "12:00"
+  CLOSE_TIME: "",         // e.g. "23:00"
+  SLOT_MINUTES: 15,       // gap between pickup slots
+  PREP_MINUTES: 20,       // earliest pickup is this many minutes from now
 };

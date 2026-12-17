@@ -16,6 +16,16 @@
   const counts = o => o.status !== "cancelled";
   const ago = iso => { const m = Math.floor((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.floor(m / 60) + " h " + (m % 60) + " min ago" : new Date(iso).toLocaleDateString("en-IN"); };
   const hhmm = iso => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  // When the customer wants it: chosen pickup time, or ~20 min after ordering for "as soon as possible".
+  const dueAt = o => o.pickup_at ? new Date(o.pickup_at) : new Date(new Date(o.created_at).getTime() + 20 * 60e3);
+  function pickupTag(o) {
+    if (o.status === "completed" || o.status === "cancelled") return o.pickup_at ? `<div class="o-pick">🕒 Pickup was ${hhmm(o.pickup_at)}</div>` : "";
+    const mins = Math.round((dueAt(o) - Date.now()) / 60000);
+    const when = o.pickup_at ? `Pickup ${new Date(o.pickup_at).toDateString() === new Date().toDateString() ? "" : new Date(o.pickup_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + ", "}${hhmm(o.pickup_at)}` : "As soon as possible";
+    const cls = mins <= 0 ? "late" : mins <= 15 ? "soon" : "";
+    const rel = mins <= 0 ? (o.pickup_at ? "due now" : "") : mins < 60 ? `in ${mins} min` : "";
+    return `<div class="o-pick ${cls}">🕒 ${when}${rel ? ` <span>· ${rel}</span>` : ""}</div>`;
+  }
   function toast(msg, bad) { const t = $("#toast"); t.textContent = msg; t.className = "toast on" + (bad ? " bad" : ""); clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", 2200); }
 
   // ---------- auth ----------
@@ -109,6 +119,7 @@
         <div class="o-time">${hhmm(o.created_at)}<br>${ago(o.created_at)}</div></div>
       <div class="o-body">
         <div class="o-cust"><b>${esc(o.customer_name)}</b><a href="tel:${esc(o.customer_phone)}">📞 ${esc(o.customer_phone)}</a></div>
+        ${pickupTag(o)}
         <ul class="o-items">${(o.items || []).map(i => `<li><span><b>${i.qty}×</b>${esc(i.name)}</span><span>${rs(i.price * i.qty)}</span></li>`).join("")}</ul>
         ${o.note ? `<div class="o-note">📝 ${esc(o.note)}</div>` : ""}
         <div class="o-total"><span>${rs(o.total)}</span><span class="paid ${o.paid ? "y" : "n"}">${o.paid ? "PAID" : "NOT PAID"}</span></div>
@@ -118,7 +129,7 @@
 
   function renderOrders() {
     let list = orders.slice();
-    if (filter === "active") list = list.filter(o => ACTIVE.includes(o.status)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    if (filter === "active") list = list.filter(o => ACTIVE.includes(o.status)).sort((a, b) => dueAt(a) - dueAt(b));
     else if (filter === "all") list = list.filter(isToday);
     else list = list.filter(o => o.status === filter && isToday(o));
     if (query) { const q = query.toLowerCase().replace(/^#/, ""); list = list.filter(o => String(o.order_no).includes(q) || o.customer_name.toLowerCase().includes(q) || o.customer_phone.includes(q)); }
@@ -171,8 +182,8 @@
       `</tbody><tfoot><tr><th colspan="5">Total · ${list.length} paid orders · avg ${rs(list.length ? total / list.length : 0)}</th><th class="num">${rs(total)}</th></tr></tfoot>`;
   }
   $("#csv").onclick = () => {
-    const rows = [["Order", "Date", "Time", "Customer", "Phone", "Items", "Amount", "Status"]];
-    periodOrders().forEach(o => { const d = new Date(o.created_at); rows.push([o.order_no, d.toLocaleDateString("en-IN"), d.toLocaleTimeString("en-IN"), o.customer_name, o.customer_phone, (o.items || []).map(i => `${i.qty}x ${i.name}`).join("; "), o.total, o.status]); });
+    const rows = [["Order", "Date", "Time", "Pickup", "Customer", "Phone", "Items", "Amount", "Status"]];
+    periodOrders().forEach(o => { const d = new Date(o.created_at); rows.push([o.order_no, d.toLocaleDateString("en-IN"), d.toLocaleTimeString("en-IN"), o.pickup_at ? hhmm(o.pickup_at) : "ASAP", o.customer_name, o.customer_phone, (o.items || []).map(i => `${i.qty}x ${i.name}`).join("; "), o.total, o.status]); });
     const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `dawat-sales-${range}d.csv`; a.click();
   };

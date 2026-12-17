@@ -48,20 +48,20 @@
       if (error) throw error; return data;
     },
 
-    async placeOrder({ name, phone, note, items }) {
+    async placeOrder({ name, phone, note, items, pickupAt }) {
       if (!live) {
         const menu = demoMenu();
         const lines = items.map(i => { const m = menu.find(x => x.id === i.id && x.available); return m && { id: m.id, name: m.name, price: m.price, qty: Math.min(Math.max(i.qty | 0, 1), 20) }; }).filter(Boolean);
         if (!lines.length) throw new Error("Items are not available");
         const orders = demoOrders();
         const no = (orders.reduce((mx, o) => Math.max(mx, o.order_no), 1000)) + 1;
-        const o = { id: uid(), order_no: no, customer_name: name, customer_phone: phone, note: note || null, items: lines,
+        const o = { id: uid(), order_no: no, customer_name: name, customer_phone: phone, note: note || null, items: lines, pickup_at: pickupAt || null,
           total: lines.reduce((s, l) => s + l.price * l.qty, 0), status: "new", paid: false,
           created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
         orders.push(o); store.set("dawat_orders", orders); bc && bc.postMessage({ type: "INSERT", order: o });
         return { order_id: o.id, order_no: o.order_no, total: o.total };
       }
-      const { data, error } = await sb.rpc("place_order", { p_name: name, p_phone: phone, p_note: note || "", p_items: items });
+      const { data, error } = await sb.rpc("place_order", { p_name: name, p_phone: phone, p_note: note || "", p_items: items, p_pickup_at: pickupAt || null });
       if (error) throw error; return data[0];
     },
 
@@ -69,6 +69,20 @@
       if (!live) { const o = demoOrders().find(x => x.id === id); return o ? { order_no: o.order_no, status: o.status, total: o.total } : null; }
       const { data, error } = await sb.rpc("get_order_status", { p_order_id: id });
       if (error) throw error; return data[0] || null;
+    },
+
+    // Past orders for a phone number; one of its order numbers proves it's theirs.
+    async getOrderHistory(phone, orderNo) {
+      const key = String(phone || "").replace(/\D/g, "").slice(-10);
+      if (key.length < 10 || !orderNo) return [];
+      if (!live) {
+        const mine = demoOrders().filter(o => String(o.customer_phone).replace(/\D/g, "").slice(-10) === key);
+        if (!mine.some(o => o.order_no === +orderNo)) return [];
+        return mine.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10)
+          .map(o => ({ order_no: o.order_no, created_at: o.created_at, items: o.items, total: o.total, status: o.status }));
+      }
+      const { data, error } = await sb.rpc("get_order_history", { p_phone: phone, p_order_no: +orderNo });
+      if (error) throw error; return data || [];
     },
 
     // ---------- admin ----------
